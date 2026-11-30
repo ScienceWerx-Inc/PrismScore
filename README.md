@@ -259,6 +259,18 @@ npm run build
 - Email goes through MoreWerx's partner email API (`MOREWERX_API_URL`, `MOREWERX_PARTNER_KEY`) from "PrismScore". Without them nothing is sent; logs never include the address or the link, except that outside production the link is printed to the server console for local testing.
 - `GET /api/auth/me` includes `emailVerified`.
 
+## Payments (Stripe)
+
+The Full Executive Report is a one-time company purchase made by the company's admin. Code is in `src/lib/payments.ts`; Stripe is called over its REST API with `fetch` (no SDK).
+
+- Checkout: the report page calls `POST /api/payment/checkout`, which creates a Stripe Checkout Session (`mode=payment`, inline `price_data`), records a `Payment` row with `status = PENDING` and `providerReference` = the session id, and returns `{ url }`; the browser goes there. The price always comes from the server: `FULL_REPORT_PRICE_CENTS`, falling back to `ASSESSMENT.fullReportPrice` in `src/lib/product.ts` (the price the UI shows; keep the two in step). The session carries `metadata.app = prismscore`, `company_id` and `user_id`.
+- Webhook: `POST /api/webhooks/stripe` verifies `Stripe-Signature` against `STRIPE_WEBHOOK_SECRET` (HMAC-SHA256, constant-time compare, 5-minute tolerance). Subscribe it to `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`. Paid sessions mark the payment `COMPLETED`, the company `PAID` and write a `PAYMENT_RECEIVED` audit log, exactly once however often Stripe retries. Failed async payments mark a pending payment `FAILED`. Other event types are acknowledged and ignored.
+- Shared Stripe account: every ScienceWerx app uses the same Stripe account and Stripe sends each event to every endpoint subscribed to its type, so events whose `metadata.app` is not `prismscore` are acknowledged (200) and ignored.
+- Return: Stripe redirects to the report with `?checkout=success&session_id=…`; the page calls `GET /api/payment/verify`, which retrieves the session from Stripe and applies the same fulfilment (only for a PrismScore session of the caller's own company), so the report unlocks even if the webhook is late.
+- Modes: `STRIPE_SECRET_KEY` set → Stripe. Not set outside production → the purchase is simulated and completes instantly (local testing). Not set in production → checkout answers 503 "Payments are not available yet."
+- Env: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `FULL_REPORT_PRICE_CENTS`, `PAYMENTS_CURRENCY` (default `usd`), `APP_URL` (redirect base; defaults to the request's origin). See `.env.example`.
+- Local webhook testing: `stripe listen --forward-to localhost:3000/api/webhooks/stripe` with a test-mode key.
+
 ## ScienceWerx Connect v1
 
 ScienceWerx apps (PrismScore, iStartup, FounderFit, InkKeep, InkGuard) keep their own databases and sign-ins and share display-ready results about the signed-in person only, server to server, matched by verified email. Code is in `src/lib/connect/`.
