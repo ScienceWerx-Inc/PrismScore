@@ -56,6 +56,7 @@ export default function CompanyReportPage() {
   const [questions, setQuestions] = useState<any[]>([]);
   const [checkoutModal, setCheckoutModal] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const cancelCheckoutRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -85,6 +86,42 @@ export default function CompanyReportPage() {
     }
   }, [submissionId]);
 
+  // Back from checkout: confirm the payment with the server (so the report unlocks even if
+  // Stripe's webhook is late), then reload the report and tidy the URL.
+  useEffect(() => {
+    if (!submissionId) return;
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get('checkout');
+    if (!outcome) return;
+    const sessionId = params.get('session_id');
+    window.history.replaceState(null, '', window.location.pathname);
+    if (outcome !== 'success') return;
+    (async () => {
+      try {
+        const qs = sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : '';
+        const verifyRes = await fetch(`/api/payment/verify${qs}`);
+        if (redirectIfSignedOut(verifyRes)) return;
+        const verified = await verifyRes.json();
+        if (!verified.paid) {
+          setCheckoutNotice('Payment received — your report will unlock as soon as Stripe confirms it. Refresh in a minute.');
+          return;
+        }
+        setCompany((prev: any) => ({ ...(prev || {}), planStatus: 'PAID', paymentStatus: 'PAID' }));
+        const reportRes = await fetch(`/api/report/company/${submissionId}`);
+        const reportData = await reportRes.json();
+        if (reportData.submission && reportData.result) {
+          setSubmission(reportData.submission);
+          setCompany(reportData.submission.company || { name: 'Your Company', planStatus: 'PAID' });
+          setResult(reportData.result);
+          setQuestions(reportData.questions || reportData.submission.responses || []);
+        }
+      } catch {
+        setCheckoutNotice('We could not confirm your payment yet. Refresh in a minute.');
+      }
+    })();
+  }, [submissionId]);
+
+  // The server decides the price and where to pay; the browser just goes there.
   const handleUnlockPaid = async () => {
     if (!company) return;
     setUnlocking(true);
@@ -92,27 +129,18 @@ export default function CompanyReportPage() {
       const res = await fetch('/api/payment/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ submissionId }),
       });
       if (redirectIfSignedOut(res)) return;
       const data = await res.json();
-      if (data.success) {
-        setCompany((prev: any) => ({ ...prev, planStatus: 'PAID', paymentStatus: 'PAID' }));
-        setCheckoutModal(false);
-        // Re-fetch report from server to load full unlocked data
-        try {
-          const reportRes = await fetch(`/api/report/company/${submissionId}`);
-          const reportData = await reportRes.json();
-          if (reportData.submission && reportData.result) {
-            setSubmission(reportData.submission);
-            setResult(reportData.result);
-            setQuestions(reportData.submission.responses || []);
-          }
-        } catch {}
+      if (res.ok && data.url) {
+        window.location.assign(data.url);
+        return;
       }
+      alert(data.error || 'Could not start checkout. Please try again.');
+      setUnlocking(false);
     } catch (e) {
       alert('Checkout error');
-    } finally {
       setUnlocking(false);
     }
   };
@@ -318,6 +346,12 @@ export default function CompanyReportPage() {
             </Link>
           </div>
         </div>
+
+        {checkoutNotice && (
+          <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 no-print">
+            {checkoutNotice}
+          </div>
+        )}
 
         {/* UPGRADE TEASER (If not paid) */}
         {!showFull && (
