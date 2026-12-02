@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { companyAccess, handleAuthError, normalizeEmail } from '@/lib/auth/server';
 import { inviteExpiry, newInviteToken } from '@/lib/auth/invites';
+import { NO_STORE_HEADERS } from '@/lib/dashboard/overview';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,7 +122,7 @@ export async function GET(request: Request) {
       anonymityThreshold: ANONYMITY_THRESHOLD,
       visibleDepartments,
       comparison,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleAuthError(error, '360 overview error');
   }
