@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Award, BookOpen, Compass, Loader2, Users } from 'lucide-react';
 import { getActiveCompanyId, withCompany } from '@/lib/activeCompany';
 import { redirectIfSignedOut } from '@/lib/clientAuth';
+import { DEMO_COMPANY_ID } from '@/lib/product';
 
 interface Learner {
   userId: string;
@@ -77,7 +78,11 @@ export default function CurriculumPage() {
               const s = statusOf(l);
               return (
                 <li key={i} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-sm">
-                  <Link href={`/dashboard/curriculum/${l.userId}`} className="font-semibold text-brand-700 hover:underline sm:w-48">{l.name}</Link>
+                  {data.company.id === DEMO_COMPANY_ID ? (
+                    <span className="font-semibold text-slate-800 sm:w-48">{l.name}</span>
+                  ) : (
+                    <Link href={`/dashboard/curriculum/${l.userId}`} className="font-semibold text-brand-700 hover:underline sm:w-48">{l.name}</Link>
+                  )}
                   <span className="text-slate-500 sm:w-24">{l.isTeam ? 'Team' : l.role}</span>
                   <span className="flex-1 text-slate-700 truncate">{l.course?.title ?? '—'}</span>
                   <span className={`font-semibold ${s.tone} inline-flex items-center gap-1`}>

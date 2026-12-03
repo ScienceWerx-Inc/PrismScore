@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { AuthError, companyAccess, handleAuthError } from '@/lib/auth/server';
+import { NO_STORE_HEADERS } from '@/lib/dashboard/overview';
+import { DEMO_SUBMISSION_ID } from '@/lib/product';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,14 +22,19 @@ export async function GET(
     if (!owner || owner.assessmentTypeId !== 'COMPANY') {
       return NextResponse.json({ error: 'Report not found.' }, { status: 404 });
     }
+    let isDemo = false;
     try {
-      await companyAccess(owner.companyId, { allowDemo: true, roles: ['ADMIN'] });
+      ({ isDemo } = await companyAccess(owner.companyId, { allowDemo: true, roles: ['ADMIN'] }));
     } catch (e) {
       // Do not reveal that another company's report exists.
       if (e instanceof AuthError && e.status === 403) {
         return NextResponse.json({ error: 'Report not found.' }, { status: 404 });
       }
       throw e;
+    }
+    // Demo viewers get the one published sample report, nothing else in the demo company.
+    if (isDemo && submissionId !== DEMO_SUBMISSION_ID) {
+      return NextResponse.json({ error: 'Report not found.' }, { status: 404 });
     }
 
     const submission = await prisma.submission.findUnique({
@@ -111,13 +118,16 @@ export async function GET(
           })),
         };
 
+    // The sample report names no one: drop the submitter's id and name.
+    const { userId, user, ...rest } = submission;
     return NextResponse.json({
       submission: {
-        ...submission,
+        ...rest,
+        ...(isDemo ? { user: { name: 'Sample Administrator', execRoleTitle: user?.execRoleTitle ?? null } } : { userId, user }),
         responses: isPaid ? sortedResponses : sortedResponses.slice(0, 3),
       },
       result: gatedResult,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleAuthError(error, 'Report load error');
   }

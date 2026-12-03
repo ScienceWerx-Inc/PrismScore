@@ -7,7 +7,7 @@ import { AuthError } from './server';
 /**
  * Resolves a C-level invitation link. The token is the credential: it must be
  * an executive invitation that is still usable, and never one in the public
- * demo company (its token is visible on the demo dashboard).
+ * demo company (whose seeded tokens are public in the repository's seed).
  */
 export async function usableExecutiveInvite(token: unknown) {
   if (typeof token !== 'string' || token.length < 16) throw new AuthError(404, 'This invitation link is not valid.');

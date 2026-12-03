@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { CONCERN_INTERVENTIONS, CONCERN_TYPES, type ConcernKey } from '@/lib/scoring';
 import { companyAccess, handleAuthError } from '@/lib/auth/server';
+import { demoCurriculum, NO_STORE_HEADERS } from '@/lib/dashboard/overview';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +13,12 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: Request) {
   try {
-    const { companyId } = await companyAccess(new URL(request.url).searchParams.get('companyId'), {
+    const { companyId, isDemo } = await companyAccess(new URL(request.url).searchParams.get('companyId'), {
       allowDemo: true,
       roles: ['ADMIN'],
     });
+    // The public demo is a fixed sample: no real names, user ids or certificate codes.
+    if (isDemo) return NextResponse.json(demoCurriculum(), { headers: NO_STORE_HEADERS });
 
     const company = await prisma.company.findUnique({
       where: { id: companyId },
@@ -112,7 +115,7 @@ export async function GET(request: Request) {
         ...CONCERN_INTERVENTIONS[key],
       }));
 
-    return NextResponse.json({ company: { id: company.id, name: company.name }, learners, interventions });
+    return NextResponse.json({ company: { id: company.id, name: company.name }, learners, interventions }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return handleAuthError(error, 'Curriculum overview error');
   }
