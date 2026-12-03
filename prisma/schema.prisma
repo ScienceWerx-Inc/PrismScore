@@ -370,7 +370,7 @@ model Certificate {
 model AiUsage {
   id           String   @id @default(uuid())
   courseId     String?
-  kind         String   // outline, lesson, quiz
+  kind         String   // outline, lesson, quiz, narration
   model        String
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
@@ -391,4 +391,16 @@ model CourseEnrollment {
 
   @@id([courseId, userId])
   @@index([userId])
+}
+
+/// One slide read aloud, kept by a fingerprint of its words and voice
+/// (src/lib/narration/narrator.ts). Shared by every learner who hears the same
+/// words; an edited slide has a new fingerprint, so a new recording.
+model NarrationClip {
+  hash       String   @id
+  mp3        Bytes
+  seconds    Float
+  voice      String
+  characters Int
+  createdAt  DateTime @default(now())
 }
