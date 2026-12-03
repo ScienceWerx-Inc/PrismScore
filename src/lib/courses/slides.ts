@@ -6,6 +6,8 @@
  * here touches progress. Pure and client-safe.
  */
 
+import { speakable } from '@/lib/narration/narration';
+
 export type Slide =
   | { kind: 'title'; title: string; subtitle: string }
   | { kind: 'concept'; title: string; points: string[] }
@@ -78,4 +80,37 @@ export function deckFromLesson(lesson: SlideSource): Slide[] {
   const closing = slides.filter(isClosing);
   const opening = slides.filter((s) => !isClosing(s)).slice(0, MAX_SLIDES - closing.length);
   return [...opening, ...closing];
+}
+
+/* -------------------------------------------------------------- narration */
+
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+
+/** "First, a. Second, b. …", as a person would read a list aloud. */
+function spokenList(items: string[]): string {
+  return items
+    .map((item, n) => `${ORDINALS[n] ?? 'Also'}, ${item.replace(/[.!?…]*$/, '')}.`)
+    .join(' ');
+}
+
+/**
+ * What the narrator says on a slide, written to be heard (see `speakable`).
+ * The player and the narration route both call this, so a recording's
+ * fingerprint always matches the words the learner sees.
+ */
+export function slideSpeech(slide: Slide): string {
+  switch (slide.kind) {
+    case 'title':
+      return speakable(`${slide.title.replace(/[.!?…]*$/, '')}. ${slide.subtitle.replace(/ · /g, ', ')}.`);
+    case 'concept':
+      return speakable([slide.title.replace(/…$/, ''), ...slide.points].join(' '));
+    case 'highlight':
+      return speakable(`${slide.tone === 'warning' ? 'Watch out.' : 'Here is the key idea.'} ${slide.text}`);
+    case 'diagram':
+      return 'Take a moment with this diagram. It shows how the pieces connect.';
+    case 'list':
+      return speakable(`The key points. ${spokenList(slide.points)}`);
+    case 'task':
+      return speakable(`${slide.title}. ${slide.text}`);
+  }
 }

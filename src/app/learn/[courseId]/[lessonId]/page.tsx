@@ -96,6 +96,8 @@ function Lesson({ courseId, lesson, onDone }: { courseId: string; lesson: Lesson
 
       {mode === 'slides' ? (
         <LessonSlides
+          courseId={courseId}
+          lessonId={lesson.id}
           lesson={{ title: lesson.title, moduleTitle: lesson.moduleTitle, durationMin: lesson.durationMin, isWorkshop: lesson.isWorkshop, content: c }}
         />
       ) : (

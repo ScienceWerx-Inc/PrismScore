@@ -13,7 +13,11 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.126",
+    "@breezystack/lamejs": "^1.2.7",
     "@prisma/client": "^5.21.1",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@react-three/postprocessing": "^2.19.1",
     "@vercel/functions": "^3.11.4",
     "ai": "^7.0.181",
     "canvas-confetti": "^1.9.4",
@@ -26,6 +30,7 @@
     "react-dom": "^18.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^2.5.4",
+    "three": "^0.169.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,6 +38,7 @@
     "@types/node": "^20.17.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.169.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.47",
     "prisma": "^5.21.1",
