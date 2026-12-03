@@ -7,6 +7,7 @@ import { AlertTriangle, Award, CheckCircle2, Info, Loader2, XCircle } from 'luci
 import { redirectIfSignedOut } from '@/lib/clientAuth';
 import LessonSlides from '@/components/learn/LessonSlides';
 import MermaidView from '@/components/learn/MermaidView';
+import LessonVideo, { useLessonVideo } from '@/components/learn/LessonVideo';
 
 interface LessonContent {
   body: string;
@@ -55,18 +56,26 @@ function Lesson({ courseId, lesson, onDone }: { courseId: string; lesson: Lesson
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Read or Slides; remembered per browser as a convenience.
-  const [mode, setModeState] = useState<'read' | 'slides'>('read');
+  const [mode, setModeState] = useState<'read' | 'slides' | 'video'>('read');
   useEffect(() => {
     try {
-      if (localStorage.getItem('prism_lesson_mode') === 'slides') setModeState('slides');
+      const saved = localStorage.getItem('prism_lesson_mode');
+      if (saved === 'slides' || saved === 'video') setModeState(saved);
     } catch {}
   }, []);
-  const setMode = (m: 'read' | 'slides') => {
+  const setMode = (m: 'read' | 'slides' | 'video') => {
     setModeState(m);
     try {
       localStorage.setItem('prism_lesson_mode', m);
     } catch {}
   };
+
+  // A Video tab when there is a video to watch, or for an admin who can make one.
+  const video = useLessonVideo(courseId, lesson.id);
+  const v = video.view;
+  const hasVideo = Boolean(v && (v.canGenerate || v.status === 'READY' || v.status === 'PROCESSING'));
+  const modes = hasVideo ? (['read', 'slides', 'video'] as const) : (['read', 'slides'] as const);
+  const shown = mode === 'video' && !hasVideo ? 'read' : mode;
 
   const complete = async () => {
     setSaving(true);
@@ -80,21 +89,23 @@ function Lesson({ courseId, lesson, onDone }: { courseId: string; lesson: Lesson
   return (
     <article className="space-y-6">
       <div role="tablist" aria-label="Lesson view" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm font-semibold">
-        {(['read', 'slides'] as const).map((m) => (
+        {modes.map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
-            aria-selected={mode === m}
+            aria-selected={shown === m}
             onClick={() => setMode(m)}
-            className={`px-4 py-1.5 rounded-lg ${mode === m ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`px-4 py-1.5 rounded-lg ${shown === m ? 'bg-brand-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
           >
-            {m === 'read' ? 'Read' : 'Slides'}
+            {m === 'read' ? 'Read' : m === 'slides' ? 'Slides' : 'Video'}
           </button>
         ))}
       </div>
 
-      {mode === 'slides' ? (
+      {shown === 'video' && v ? (
+        <LessonVideo view={v} generate={video.generate} />
+      ) : shown === 'slides' ? (
         <LessonSlides
           courseId={courseId}
           lessonId={lesson.id}

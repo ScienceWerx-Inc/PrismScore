@@ -305,6 +305,7 @@ model Lesson {
   questions   QuizQuestion[]
   progress    LessonProgress[]
   quizAttempts QuizAttempt[]
+  video       LessonVideo?
 
   @@index([courseId])
 }
@@ -403,4 +404,27 @@ model NarrationClip {
   voice      String
   characters Int
   createdAt  DateTime @default(now())
+}
+
+/// A rendered presenter video of a lesson (HeyGen), made when an admin asks.
+/// HeyGen keeps the file; its download link expires, so `videoUrl` is
+/// refreshed from HeyGen's status call when it gets old (src/lib/video).
+model LessonVideo {
+  lessonId      String    @id
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  companyId     String    // for the per-company daily cap
+  providerId    String    // HeyGen video_id
+  status        String    // PROCESSING, READY, FAILED
+  error         String?
+  scriptHash    String    // fingerprint of the words it says; a changed lesson shows as outdated
+  videoUrl      String?
+  thumbnailUrl  String?
+  urlFetchedAt  DateTime?
+  durationSec   Float?
+  checkedAt     DateTime  @default(now())
+  requestedById String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([companyId, createdAt])
 }
