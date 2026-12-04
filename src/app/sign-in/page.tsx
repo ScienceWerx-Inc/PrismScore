@@ -61,7 +61,10 @@ function SignInForm() {
         />
       </div>
       <div>
-        <label htmlFor="si-password" className={LABEL}>Password</label>
+        <div className="flex items-baseline justify-between">
+          <label htmlFor="si-password" className={LABEL}>Password</label>
+          <Link href="/forgot-password" className="text-xs font-semibold text-brand-700 underline">Forgot password?</Link>
+        </div>
         <input
           id="si-password"
           type="password"

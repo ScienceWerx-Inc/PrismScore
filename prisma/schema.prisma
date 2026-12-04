@@ -59,6 +59,17 @@ model User {
   quizAttempts     QuizAttempt[]
   certificates     Certificate[]
   emailVerificationSends EmailVerificationSend[]
+  passwordResetSends     PasswordResetSend[]
+}
+
+/// One row per password reset email sent, so resets can be rate-limited per user.
+model PasswordResetSend {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /// One row per verification email sent, so sends can be rate-limited per user.
