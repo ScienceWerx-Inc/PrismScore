@@ -56,6 +56,8 @@ export default function OnboardingPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The email already has an account: offer sign-in and a reset, not a dead end. */
+  const [exists, setExists] = useState(false);
 
   // Update headcount and preserve entered data
   const handleHeadcountChange = (newCount: number) => {
@@ -92,6 +94,7 @@ export default function OnboardingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setExists(false);
 
     if (!companyName.trim()) {
       setError('Please provide your company name.');
@@ -133,6 +136,7 @@ export default function OnboardingPage() {
 
       const data = await res.json();
       if (!res.ok) {
+        setExists(Boolean(data.signIn));
         throw new Error(data.error || 'Failed to complete setup.');
       }
 
@@ -179,7 +183,17 @@ export default function OnboardingPage() {
         {error && (
           <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-3">
             <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500" />
-            <span>{error}</span>
+            <span>
+              {error}
+              {exists && (
+                <>
+                  {' '}
+                  <Link href="/sign-in" className="font-semibold underline">Sign in</Link>
+                  {' or '}
+                  <Link href="/forgot-password" className="font-semibold underline">reset your password</Link>.
+                </>
+              )}
+            </span>
           </div>
         )}
 
